@@ -1,10 +1,8 @@
 --- a/src/ui/theme.h
 +++ b/src/ui/theme.h
-@@ -22,12 +22,12 @@ struct Theme
-     Color text;
-     Color disabledText;
-     Color highlight;
+@@ -26,10 +26,10 @@
      Color highlightedText;
+ 
      double smallRadius = 8;
 -    double mediumRadius = 10;
 -    double bigRadius = 12;

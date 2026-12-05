@@ -4,7 +4,7 @@
 # desktop components and stages their combined /usr tree into one package.
 
 pkgname=cutefish-desktop-git
-pkgver=0.1.0.r1.g0000000
+pkgver=0.1.0.r339.gb1e01a3
 pkgrel=1
 pkgdesc='Cutefish Wayland desktop and recommended applications (Git build)'
 arch=('x86_64' 'aarch64')
@@ -14,17 +14,18 @@ license=('BSD-3-Clause' 'GPL-3.0-or-later' 'custom')
 # Runtime libraries and external services used by the built components.
 depends=(
   'wayland' 'wayland-protocols' 'libglvnd' 'libxkbcommon' 'systemd-libs'
-  'mesa' 'libinput' 'libseat' 'pam' 'libxcb'
+  'mesa' 'libinput' 'seatd' 'pam' 'libxcb'
   'fontconfig' 'freetype2' 'harfbuzz' 'icu' 'libpng' 'libjpeg-turbo'
   'zlib' 'expat' 'libwebp' 'libtiff' 'libheif' 'libjxl'
+  'lcms2' 'openjpeg2' 'highway' 'abseil-cpp'
   'pipewire' 'ffmpeg' 'libva' 'libdrm'
   'libarchive' 'fuse3' 'libmtp' 'samba' 'libssh' 'libzip' 'libxcrypt'
   'libxcursor' 'pcre2' 'curl' 'libical' 'mpv'
-  'xwayland' 'adwaita-icon-theme' 'gtk-update-icon-cache' 'libxcb'
+  'xorg-xwayland' 'adwaita-icon-theme' 'gtk-update-icon-cache'
 )
 makedepends=(
   'base-devel' 'git' 'cmake' 'ninja' 'clang' 'pkgconf' 'python'
-  'gettext' 'gtest'
+  'gettext' 'gtest' 'zig'
 )
 optdepends=(
   'networkmanager: network management service'
@@ -56,12 +57,19 @@ source=(
   'calendar::git+https://github.com/cutefishos/calendar.git#branch=main'
   'cutefish-compositor::git+https://github.com/cutefishos/cutefish-compositor.git#branch=main'
   'wallpapers::git+https://github.com/cutefishos/wallpapers.git#branch=main'
+  'lzfse::git+https://github.com/lzfse/lzfse.git#branch=master'
+  'libical::git+https://github.com/libical/libical.git#tag=v3.0.20'
+  'https://release.files.ghostty.org/libghostty-vt/1.0.1/libghostty-vt-1.0.1.tar.gz'
+  'https://release.files.ghostty.org/libghostty-vt/1.0.1/libghostty-vt-1.0.1-deps.tar.gz'
   '001-set-corner-radius-8.patch'
 )
 sha256sums=(
   'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
   'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-  '0f1fd01f423e41b59e4f7dddf40913bff4f7ced33de3064deb0e3a7997851e9b'
+  'SKIP' 'SKIP'
+  '333dfce97641ef9b536bb9e08907ad86abaaada50e8f7417b70d9284adef37aa'
+  '91a4e10960a52bf5bf4b15aa2a2cddaff8a89d6cd903d3055bda4fd17de3356d'
+  '64a7e0ace32161dddb3ee176a36105af51efb29a5690df8b989e6966916bd41f'
 )
 
 pkgver() {
@@ -76,6 +84,7 @@ prepare() {
 
 build() {
   local stage="$srcdir/stage"
+  local deps="$srcdir/deps"
   local build_root="$srcdir/build"
   local component
   local components=(
@@ -95,15 +104,74 @@ build() {
     wallpapers
   )
 
-  mkdir -p "$stage/usr" "$build_root"
-  export CMAKE_PREFIX_PATH="$stage/usr${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
-  export PKG_CONFIG_PATH="$stage/usr/lib/pkgconfig:$stage/usr/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  mkdir -p "$stage/usr" "$deps/usr" "$build_root"
+  export CMAKE_PREFIX_PATH="$stage/usr:$deps/usr${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+  export PKG_CONFIG_PATH="$stage/usr/lib/pkgconfig:$stage/usr/share/pkgconfig:$deps/usr/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
   export LD_LIBRARY_PATH="$stage/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
-  # The upstream toolkit script checks out its pinned Skia revision into
-  # the toolkit source tree. Network access is therefore required here.
+  # The upstream toolkit/framework scripts check out their pinned Skia and
+  # PDFium revisions into the source trees. Network access is therefore
+  # required here.
   cd "$srcdir/cutefish-toolkit"
   bash scripts/fetch-skia.sh
+
+  cd "$srcdir/cutefish-framework"
+  bash scripts/fetch-pdfium.sh
+
+  # Build lzfse statically into a build-only prefix (not in Arch core/extra).
+  msg2 "Building static lzfse dependency"
+  cmake -S "$srcdir/lzfse" -B "$build_root/lzfse" \
+    -G Ninja \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+    -DBUILD_SHARED_LIBS=OFF
+  cmake --build "$build_root/lzfse" --parallel "${BUILD_JOBS:-2}"
+  DESTDIR="$deps" cmake --install "$build_root/lzfse"
+
+  # Build libical 3.0.x statically into the build-only prefix (Arch ships 4.x).
+  msg2 "Building static libical 3.0.20 dependency"
+  cmake -S "$srcdir/libical" -B "$build_root/libical" \
+    -G Ninja \
+    -DCMAKE_INSTALL_PREFIX="$deps/usr" \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+    -DSTATIC_ONLY=ON \
+    -DICAL_BUILD_DOCS=OFF \
+    -DICAL_GLIB=OFF \
+    -DWITH_CXX_BINDINGS=OFF \
+    -DGOBJECT_INTROSPECTION=OFF \
+    -DENABLE_GTK_DOC=OFF
+  cmake --build "$build_root/libical" --parallel "${BUILD_JOBS:-2}"
+  cmake --install "$build_root/libical"
+
+  # Build libghostty-vt statically into the build-only prefix for terminal.
+  msg2 "Building static cutefish-ghostty-vt dependency"
+  (
+    cd "$srcdir/libghostty-vt-1.0.1"
+    export ZIG_GLOBAL_CACHE_DIR="$build_root/zig-cache"
+    DESTDIR="$deps" zig build \
+      --prefix /usr \
+      --prefix-lib-dir lib/cutefish-ghostty-vt \
+      --prefix-include-dir include/cutefish-ghostty-vt \
+      --system "$srcdir/libghostty-vt-1.0.1-deps" \
+      -Dcpu=baseline \
+      -Doptimize=ReleaseFast
+    rm -f "$deps/usr/lib/cutefish-ghostty-vt/"*.so*
+    install -d "$deps/usr/lib/pkgconfig"
+    cat > "$deps/usr/lib/pkgconfig/cutefish-ghostty-vt.pc" <<EOF
+libdir=$deps/usr/lib/cutefish-ghostty-vt
+includedir=$deps/usr/include/cutefish-ghostty-vt
+
+Name: cutefish-ghostty-vt
+Description: libghostty-vt, static, for building Cutefish
+URL: https://github.com/ghostty-org/ghostty
+Version: 1.0.1
+Cflags: -I\${includedir} -DGHOSTTY_STATIC
+Libs: -L\${libdir} -lghostty-vt -lm
+EOF
+  )
 
   for component in "${components[@]}"; do
     msg2 "Building and staging ${component}"
@@ -112,7 +180,7 @@ build() {
       -DCMAKE_INSTALL_PREFIX=/usr \
       -DCMAKE_BUILD_TYPE=Release \
       -DBUILD_TESTING=OFF \
-      -DCMAKE_PREFIX_PATH="$stage/usr"
+      -DCMAKE_PREFIX_PATH="$stage/usr;$deps/usr"
     cmake --build "$build_root/$component" --parallel "${BUILD_JOBS:-2}"
     DESTDIR="$stage" cmake --install "$build_root/$component"
   done

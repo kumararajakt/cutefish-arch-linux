@@ -1,0 +1,4 @@
+arch/cutefish-desktop/*/
+arch/cutefish-desktop/*.pkg.tar.zst
+arch/cutefish-desktop/*.tar.gz
+arch/cutefish-desktop/*.tar.xz
