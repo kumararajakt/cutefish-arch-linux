@@ -1,9 +1,28 @@
 # Maintainer: local/community packaging example
 # Upstream: https://github.com/cutefishos
-# This is an experimental monolithic package: it builds the documented
-# desktop components and stages their combined /usr tree into one package.
+# Split package build: builds all documented desktop components in dependency
+# order against a shared build stage, then packages each component separately
+# alongside a cutefish-desktop-git meta-package.
 
-pkgname=cutefish-desktop-git
+pkgbase=cutefish-desktop-git
+pkgname=(
+  'cutefish-toolkit-git'
+  'cutefish-framework-git'
+  'cutefish-icons-git'
+  'cutefish-core-git'
+  'cutefish-filemanager-git'
+  'cutefish-terminal-git'
+  'xdg-desktop-portal-cutefish-git'
+  'cutefish-settings-git'
+  'cutefish-system-monitor-git'
+  'cutefish-text-editor-git'
+  'cutefish-video-player-git'
+  'cutefish-calendar-git'
+  'cutefish-compositor-git'
+  'cutefish-wallpapers-git'
+  'cutefish-qt-plugins-git'
+  'cutefish-desktop-git'
+)
 pkgver=0.1.0.r339.gb1e01a3
 pkgrel=1
 pkgdesc='Cutefish Wayland desktop and recommended applications (Git build)'
@@ -11,8 +30,10 @@ arch=('x86_64' 'aarch64')
 url='https://github.com/cutefishos'
 license=('BSD-3-Clause' 'GPL-3.0-or-later' 'custom')
 
-# Runtime libraries and external services used by the built components.
-depends=(
+# Build-time tools and libraries needed across all split packages.
+makedepends=(
+  'base-devel' 'git' 'cmake' 'ninja' 'clang' 'pkgconf' 'python'
+  'gettext' 'gtest' 'zig' 'qt6-tools'
   'wayland' 'wayland-protocols' 'libglvnd' 'libxkbcommon' 'systemd-libs'
   'mesa' 'libinput' 'seatd' 'pam' 'libxcb'
   'fontconfig' 'freetype2' 'harfbuzz' 'icu' 'libpng' 'libjpeg-turbo'
@@ -22,26 +43,8 @@ depends=(
   'libarchive' 'fuse3' 'libmtp' 'samba' 'libssh' 'libzip' 'libxcrypt'
   'libxcursor' 'pcre2' 'curl' 'libical' 'mpv'
   'xorg-xwayland' 'adwaita-icon-theme' 'gtk-update-icon-cache'
-  'qt6-base' 'qt6-declarative' 'librsvg'
+  'qt6-base' 'qt6-declarative' 'librsvg' 'cairo' 'glib2' 'xdg-desktop-portal'
 )
-makedepends=(
-  'base-devel' 'git' 'cmake' 'ninja' 'clang' 'pkgconf' 'python'
-  'gettext' 'gtest' 'zig' 'qt6-tools'
-)
-optdepends=(
-  'networkmanager: network management service'
-  'bluez: Bluetooth support'
-  'upower: power management information'
-  'power-profiles-daemon: power profiles'
-  'udisks2: removable storage management'
-  'wireplumber: PipeWire session manager'
-  'accountsservice: user account information'
-  'polkit: privilege authorization'
-  'gnome-keyring: secret storage'
-  'xdg-desktop-portal: desktop portal integration'
-)
-provides=('cutefish-desktop')
-conflicts=('cutefish-desktop')
 
 source=(
   'cutefish-toolkit::git+https://github.com/cutefishos/cutefish-toolkit.git#branch=main'
@@ -194,18 +197,232 @@ EOF
   done
 }
 
-package() {
-  install -d "$pkgdir/usr"
-  cp -a "$srcdir/stage/usr/." "$pkgdir/usr/"
+_package_component() {
+  local component="$1"
+  DESTDIR="$pkgdir" cmake --install "$srcdir/build/$component"
 
-  # Keep upstream license files where available. The installed desktop
-  # components may also install their own license/copyright material.
-  install -d "$pkgdir/usr/share/licenses/$pkgname"
-  for repo in cutefish-toolkit cutefish-framework cutefish-core \
-      cutefish-compositor filemanager settings terminal icons; do
-    if [[ -f "$srcdir/$repo/LICENSE" ]]; then
-      install -m644 "$srcdir/$repo/LICENSE" \
-        "$pkgdir/usr/share/licenses/$pkgname/${repo}-LICENSE"
+  local license_file
+  for license_file in "$srcdir/$component"/LICENSE*; do
+    if [[ -f "$license_file" ]]; then
+      install -Dm644 "$license_file" \
+        "$pkgdir/usr/share/licenses/$pkgname/$(basename "$license_file")"
     fi
   done
+}
+
+package_cutefish-toolkit-git() {
+  pkgdesc='Cutefish UI toolkit based on Skia and Wayland (Git build)'
+  depends=(
+    'wayland' 'libglvnd' 'libxkbcommon' 'systemd-libs'
+    'fontconfig' 'freetype2' 'harfbuzz' 'icu'
+    'libjpeg-turbo' 'libpng' 'libtiff' 'libwebp' 'libheif'
+    'expat' 'zlib'
+  )
+  provides=('cutefish-toolkit')
+  conflicts=('cutefish-toolkit')
+
+  _package_component cutefish-toolkit
+}
+
+package_cutefish-framework-git() {
+  pkgdesc='Cutefish system services and client framework (Git build)'
+  depends=(
+    'cutefish-toolkit-git'
+    'abseil-cpp' 'fontconfig' 'freetype2' 'harfbuzz' 'highway'
+    'icu' 'lcms2' 'libjpeg-turbo' 'libpng' 'openjpeg2' 'pipewire' 'zlib'
+  )
+  provides=('cutefish-framework')
+  conflicts=('cutefish-framework')
+
+  _package_component cutefish-framework
+}
+
+package_cutefish-icons-git() {
+  pkgdesc='Cutefish icon theme (Git build)'
+  arch=('any')
+  depends=('adwaita-icon-theme' 'gtk-update-icon-cache')
+  provides=('cutefish-icons')
+  conflicts=('cutefish-icons')
+
+  _package_component icons
+}
+
+package_cutefish-core-git() {
+  pkgdesc='Cutefish core runtime, fonts config, and system helpers (Git build)'
+  depends=(
+    'cutefish-toolkit-git' 'cutefish-framework-git'
+    'ffmpeg' 'fontconfig' 'icu' 'libva' 'mesa' 'pipewire'
+    'systemd-libs' 'wayland'
+  )
+  provides=('cutefish-core')
+  conflicts=('cutefish-core')
+
+  _package_component cutefish-core
+}
+
+package_cutefish-filemanager-git() {
+  pkgdesc='Cutefish file manager (Git build)'
+  depends=(
+    'cutefish-toolkit-git' 'cutefish-framework-git'
+    'bzip2' 'fuse3' 'icu' 'libarchive' 'libmtp' 'libssh' 'libzip'
+    'samba' 'systemd-libs' 'xz' 'zlib'
+  )
+  optdepends=(
+    'udisks2: removable storage management'
+  )
+  provides=('cutefish-filemanager')
+  conflicts=('cutefish-filemanager')
+
+  _package_component filemanager
+}
+
+package_cutefish-terminal-git() {
+  pkgdesc='Cutefish terminal emulator (Git build)'
+  depends=('cutefish-toolkit-git' 'libxkbcommon' 'pcre2')
+  provides=('cutefish-terminal')
+  conflicts=('cutefish-terminal')
+
+  _package_component terminal
+}
+
+package_xdg-desktop-portal-cutefish-git() {
+  pkgdesc='XDG desktop portal backend for Cutefish (Git build)'
+  depends=(
+    'cutefish-toolkit-git'
+    'mesa' 'pipewire' 'systemd-libs' 'wayland' 'xdg-desktop-portal'
+  )
+  provides=('xdg-desktop-portal-cutefish' 'xdg-desktop-portal-impl')
+  conflicts=('xdg-desktop-portal-cutefish')
+
+  _package_component xdg-desktop-portal-cutefish
+}
+
+package_cutefish-settings-git() {
+  pkgdesc='Cutefish system settings application (Git build)'
+  depends=(
+    'cutefish-toolkit-git' 'cutefish-framework-git'
+    'expat' 'fontconfig' 'icu' 'libxcrypt' 'libxcursor' 'libxkbcommon'
+  )
+  optdepends=(
+    'networkmanager: network management service'
+    'bluez: Bluetooth support'
+    'upower: power management information'
+    'power-profiles-daemon: power profiles'
+    'accountsservice: user account information'
+  )
+  provides=('cutefish-settings')
+  conflicts=('cutefish-settings')
+
+  _package_component settings
+}
+
+package_cutefish-system-monitor-git() {
+  pkgdesc='Cutefish system monitor application (Git build)'
+  depends=('cutefish-toolkit-git' 'icu')
+  provides=('cutefish-system-monitor')
+  conflicts=('cutefish-system-monitor')
+
+  _package_component system-monitor
+}
+
+package_cutefish-text-editor-git() {
+  pkgdesc='Cutefish text editor application (Git build)'
+  depends=('cutefish-toolkit-git' 'icu' 'pcre2')
+  provides=('cutefish-text-editor')
+  conflicts=('cutefish-text-editor')
+
+  _package_component text-editor
+}
+
+package_cutefish-video-player-git() {
+  pkgdesc='Cutefish video player application (Git build)'
+  depends=('cutefish-toolkit-git' 'icu' 'mpv')
+  provides=('cutefish-video-player')
+  conflicts=('cutefish-video-player')
+
+  _package_component video-player
+}
+
+package_cutefish-calendar-git() {
+  pkgdesc='Cutefish calendar and reminders application (Git build)'
+  depends=('cutefish-toolkit-git' 'curl' 'icu')
+  provides=('cutefish-calendar')
+  conflicts=('cutefish-calendar')
+
+  _package_component calendar
+}
+
+package_cutefish-compositor-git() {
+  pkgdesc='Cutefish Wayland compositor and desktop shell (Git build)'
+  depends=(
+    'cutefish-toolkit-git' 'cutefish-framework-git' 'cutefish-core-git'
+    'fontconfig' 'freetype2' 'harfbuzz' 'icu'
+    'libdrm' 'libglvnd' 'libinput' 'libxcb' 'libxkbcommon' 'mesa'
+    'pam' 'pipewire' 'seatd' 'systemd-libs' 'wayland' 'xorg-xwayland'
+  )
+  optdepends=(
+    'networkmanager: network management service'
+    'bluez: Bluetooth support'
+    'upower: power management information'
+    'power-profiles-daemon: power profiles'
+    'wireplumber: PipeWire session manager'
+    'accountsservice: user account information'
+    'polkit: privilege authorization'
+    'gnome-keyring: secret storage'
+    'xdg-desktop-portal-cutefish-git: desktop portal integration'
+  )
+  provides=('cutefish-compositor')
+  conflicts=('cutefish-compositor')
+  backup=(
+    'etc/pam.d/cutefish-auth'
+    'etc/pam.d/cutefish-auth-fingerprint'
+  )
+
+  _package_component cutefish-compositor
+}
+
+package_cutefish-wallpapers-git() {
+  pkgdesc='Cutefish desktop wallpapers (Git build)'
+  arch=('any')
+  depends=()
+  provides=('cutefish-wallpapers')
+  conflicts=('cutefish-wallpapers')
+
+  _package_component wallpapers
+}
+
+package_cutefish-qt-plugins-git() {
+  pkgdesc='Cutefish Qt 6 platform theme and image format plugins (Git build)'
+  depends=(
+    'cairo' 'glib2' 'libheif' 'libjxl' 'librsvg'
+    'qt6-base' 'qt6-declarative' 'wayland'
+  )
+  provides=('cutefish-qt-plugins')
+  conflicts=('cutefish-qt-plugins')
+
+  _package_component qt-plugins
+}
+
+package_cutefish-desktop-git() {
+  pkgdesc='Cutefish Wayland desktop and recommended applications (meta-package, Git build)'
+  arch=('any')
+  depends=(
+    'cutefish-toolkit-git'
+    'cutefish-framework-git'
+    'cutefish-icons-git'
+    'cutefish-core-git'
+    'cutefish-filemanager-git'
+    'cutefish-terminal-git'
+    'xdg-desktop-portal-cutefish-git'
+    'cutefish-settings-git'
+    'cutefish-system-monitor-git'
+    'cutefish-text-editor-git'
+    'cutefish-video-player-git'
+    'cutefish-calendar-git'
+    'cutefish-compositor-git'
+    'cutefish-wallpapers-git'
+    'cutefish-qt-plugins-git'
+  )
+  provides=('cutefish-desktop')
+  conflicts=('cutefish-desktop')
 }

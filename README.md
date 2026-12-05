@@ -1,9 +1,10 @@
 # Cutefish Desktop — Arch Linux GitHub Actions build
 
-This directory is a starter packaging project for building Cutefish on an Arch
-Linux GitHub Actions runner. It uses a single **monolithic** `cutefish-desktop-git`
-PKGBUILD: the selected upstream components are built in dependency order, staged
-under one temporary `/usr` tree, then packaged together as one `.pkg.tar.zst`.
+This directory is a packaging project for building Cutefish on Arch Linux. It uses
+a **split-package** `PKGBUILD` (`pkgbase=cutefish-desktop-git`): all selected
+upstream components are built in dependency order against a shared temporary build
+stage, then each component is packaged into its own `.pkg.tar.zst` alongside a
+`cutefish-desktop-git` meta-package.
 
 It is deliberately a first-pass community build, not an upstream-supported Arch
 package set. The first full CI run is the integration test: upstream `main`
@@ -25,11 +26,14 @@ The PKGBUILD builds these repositories, in the documented order:
 10. `text-editor`
 11. `video-player`
 12. `calendar`
-13. `cutefish-compositor`
-14. `wallpapers`
+13. `cutefish-compositor` (`cutefish-compositor-git`)
+14. `wallpapers` (`cutefish-wallpapers-git`)
+15. `qt-plugins` (`cutefish-qt-plugins-git`)
 
-The optional `cutefish-dm`, `qt-plugins`, and `cutefish-computer-use` projects are
-not included. In particular, this package does not replace or enable a display
+Plus the `cutefish-desktop-git` meta-package which depends on all 15 component packages.
+
+The optional `cutefish-dm` and `cutefish-computer-use` projects are
+not included. In particular, this package set does not replace or enable a display
 manager; keep your existing SDDM, GDM, LightDM, etc. The desktop session is
 installed under `/usr` as required by upstream.
 
@@ -88,10 +92,16 @@ For a lower-parallelism build:
 BUILD_JOBS=2 makepkg --syncdeps --cleanbuild --noconfirm
 ```
 
-Install the resulting package with:
+Install the resulting packages (excluding `-debug` packages if you don't need them) with:
 
 ```bash
-sudo pacman -U ./cutefish-desktop-git-*.pkg.tar.zst
+sudo pacman -U ./*-git-[0-9]*.pkg.tar.zst
+```
+
+Or install only specific component packages (plus their Cutefish dependencies), e.g.:
+
+```bash
+sudo pacman -U ./cutefish-toolkit-git-[0-9]*.pkg.tar.zst ./cutefish-terminal-git-[0-9]*.pkg.tar.zst
 ```
 
 ## Important packaging notes
@@ -101,11 +111,9 @@ sudo pacman -U ./cutefish-desktop-git-*.pkg.tar.zst
   deliberately.
 - Git source entries use `SKIP` checksums, as is normal for VCS sources. The local
   patch has a fixed SHA-256 checksum.
-- This initial version packages all built files into one package. It is simpler
-  for validating the full build, but less granular than separate Arch packages.
-  Splitting libraries, shell components, applications, icons and wallpapers into
-  independently upgradeable packages is a sensible next step after the first
-  successful build.
+- The PKGBUILD builds all components in one `makepkg` run and outputs separate
+  `.pkg.tar.zst` archives for each library, shell component, application, icon
+  theme, wallpaper set, and Qt plugin, plus the `cutefish-desktop-git` meta-package.
 - The package has not been built or runtime-tested in this archive-generation
   environment. Treat the first Actions run as a build validation and inspect the
   full log if an upstream or dependency issue appears.
