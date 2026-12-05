@@ -18,6 +18,10 @@ pkgname=(
   'cutefish-text-editor-git'
   'cutefish-video-player-git'
   'cutefish-calendar-git'
+  'cutefish-calculator-git'
+  'cutefish-clock-git'
+  'cutefish-disk-utility-git'
+  'cutefish-preview-git'
   'cutefish-compositor-git'
   'cutefish-wallpapers-git'
   'cutefish-qt-plugins-git'
@@ -61,6 +65,10 @@ source=(
   'text-editor::git+https://github.com/cutefishos/text-editor.git#branch=main'
   'video-player::git+https://github.com/cutefishos/video-player.git#branch=main'
   'calendar::git+https://github.com/cutefishos/calendar.git#branch=main'
+  'calculator::git+https://github.com/cutefishos/calculator.git#branch=main'
+  'clock::git+https://github.com/cutefishos/clock.git#branch=main'
+  'disk-utility::git+https://github.com/cutefishos/disk-utility.git#branch=main'
+  'preview::git+https://github.com/cutefishos/preview.git#branch=main'
   'cutefish-compositor::git+https://github.com/cutefishos/cutefish-compositor.git#branch=main'
   'wallpapers::git+https://github.com/cutefishos/wallpapers.git#branch=main'
   'qt-plugins::git+https://github.com/cutefishos/qt-plugins.git#branch=main'
@@ -75,7 +83,8 @@ source=(
 sha256sums=(
   'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
   'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-  'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP'
   '333dfce97641ef9b536bb9e08907ad86abaaada50e8f7417b70d9284adef37aa'
   '91a4e10960a52bf5bf4b15aa2a2cddaff8a89d6cd903d3055bda4fd17de3356d'
   '64a7e0ace32161dddb3ee176a36105af51efb29a5690df8b989e6966916bd41f'
@@ -116,6 +125,10 @@ build() {
     text-editor
     video-player
     calendar
+    calculator
+    clock
+    disk-utility
+    preview
     cutefish-compositor
     wallpapers
     qt-plugins
@@ -368,6 +381,42 @@ package_cutefish-calendar-git() {
   _package_component calendar
 }
 
+package_cutefish-calculator-git() {
+  pkgdesc='Cutefish calculator application (Git build)'
+  depends=('cutefish-toolkit-git')
+  provides=('cutefish-calculator')
+  conflicts=('cutefish-calculator')
+
+  _package_component calculator
+}
+
+package_cutefish-clock-git() {
+  pkgdesc='Cutefish clock, alarms, stopwatch, and timers application (Git build)'
+  depends=('cutefish-toolkit-git')
+  provides=('cutefish-clock')
+  conflicts=('cutefish-clock')
+
+  _package_component clock
+}
+
+package_cutefish-disk-utility-git() {
+  pkgdesc='Cutefish disk management utility (Git build)'
+  depends=('cutefish-toolkit-git' 'udisks2')
+  provides=('cutefish-disk-utility')
+  conflicts=('cutefish-disk-utility')
+
+  _package_component disk-utility
+}
+
+package_cutefish-preview-git() {
+  pkgdesc='Cutefish image and PDF viewer (Git build)'
+  depends=('cutefish-toolkit-git' 'cutefish-framework-git' 'libpng')
+  provides=('cutefish-preview')
+  conflicts=('cutefish-preview')
+
+  _package_component preview
+}
+
 package_cutefish-compositor-git() {
   pkgdesc='Cutefish Wayland compositor and desktop shell (Git build)'
   depends=(
@@ -463,6 +512,10 @@ package_cutefish-desktop-git() {
     'cutefish-text-editor-git'
     'cutefish-video-player-git'
     'cutefish-calendar-git'
+    'cutefish-calculator-git'
+    'cutefish-clock-git'
+    'cutefish-disk-utility-git'
+    'cutefish-preview-git'
     'cutefish-compositor-git'
     'cutefish-wallpapers-git'
     'cutefish-qt-plugins-git'

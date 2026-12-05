@@ -25,12 +25,16 @@ The PKGBUILD builds these repositories, in the documented order:
 9. `system-monitor`
 10. `text-editor`
 11. `video-player`
-12. `calendar`
-13. `cutefish-compositor` (`cutefish-compositor-git`)
-14. `wallpapers` (`cutefish-wallpapers-git`)
-15. `qt-plugins` (`cutefish-qt-plugins-git`)
-16. `cutefish-dm` (`cutefish-dm-git`)
-17. `cutefish-computer-use` (`cutefish-computer-use-git`)
+12. `calendar` (`cutefish-calendar-git`)
+13. `calculator` (`cutefish-calculator-git`)
+14. `clock` (`cutefish-clock-git`)
+15. `disk-utility` (`cutefish-disk-utility-git`)
+16. `preview` (`cutefish-preview-git`)
+17. `cutefish-compositor` (`cutefish-compositor-git`)
+18. `wallpapers` (`cutefish-wallpapers-git`)
+19. `qt-plugins` (`cutefish-qt-plugins-git`)
+20. `cutefish-dm` (`cutefish-dm-git`)
+21. `cutefish-computer-use` (`cutefish-computer-use-git`)
 
 Plus the `cutefish-desktop-git` meta-package which depends on the desktop and
 application packages (with `cutefish-dm-git` and `cutefish-computer-use-git` as
