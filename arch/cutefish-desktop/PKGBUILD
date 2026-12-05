@@ -21,6 +21,8 @@ pkgname=(
   'cutefish-compositor-git'
   'cutefish-wallpapers-git'
   'cutefish-qt-plugins-git'
+  'cutefish-dm-git'
+  'cutefish-computer-use-git'
   'cutefish-desktop-git'
 )
 pkgver=0.1.0.r339.gb1e01a3
@@ -33,7 +35,7 @@ license=('BSD-3-Clause' 'GPL-3.0-or-later' 'custom')
 # Build-time tools and libraries needed across all split packages.
 makedepends=(
   'base-devel' 'git' 'cmake' 'ninja' 'clang' 'pkgconf' 'python'
-  'gettext' 'gtest' 'zig' 'qt6-tools'
+  'gettext' 'gtest' 'zig' 'qt6-tools' 'rust'
   'wayland' 'wayland-protocols' 'libglvnd' 'libxkbcommon' 'systemd-libs'
   'mesa' 'libinput' 'seatd' 'pam' 'libxcb'
   'fontconfig' 'freetype2' 'harfbuzz' 'icu' 'libpng' 'libjpeg-turbo'
@@ -62,6 +64,8 @@ source=(
   'cutefish-compositor::git+https://github.com/cutefishos/cutefish-compositor.git#branch=main'
   'wallpapers::git+https://github.com/cutefishos/wallpapers.git#branch=main'
   'qt-plugins::git+https://github.com/cutefishos/qt-plugins.git#branch=main'
+  'cutefish-dm::git+https://github.com/cutefishos/cutefish-dm.git#branch=main'
+  'cutefish-computer-use::git+https://github.com/cutefishos/cutefish-computer-use.git#branch=main'
   'lzfse::git+https://github.com/lzfse/lzfse.git#branch=master'
   'libical::git+https://github.com/libical/libical.git#tag=v3.0.20'
   'https://release.files.ghostty.org/libghostty-vt/1.0.1/libghostty-vt-1.0.1.tar.gz'
@@ -71,7 +75,7 @@ source=(
 sha256sums=(
   'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
   'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-  'SKIP' 'SKIP' 'SKIP'
+  'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
   '333dfce97641ef9b536bb9e08907ad86abaaada50e8f7417b70d9284adef37aa'
   '91a4e10960a52bf5bf4b15aa2a2cddaff8a89d6cd903d3055bda4fd17de3356d'
   '64a7e0ace32161dddb3ee176a36105af51efb29a5690df8b989e6966916bd41f'
@@ -89,6 +93,9 @@ prepare() {
   # Qt 6.12 removed QWindowSystemInterface::handleThemeChange(QWindow*).
   sed -i 's/QWindowSystemInterface::handleThemeChange(window);/QWindowSystemInterface::handleThemeChange(); break;/' \
     "$srcdir/qt-plugins/platformtheme/platformtheme.cpp"
+
+  # Remove Debian-specific offline cargo registry override for Arch builds.
+  rm -f "$srcdir/cutefish-computer-use/.cargo/config.toml"
 }
 
 build() {
@@ -112,6 +119,7 @@ build() {
     cutefish-compositor
     wallpapers
     qt-plugins
+    cutefish-dm
   )
 
   mkdir -p "$stage/usr" "$deps/usr" "$build_root"
@@ -195,6 +203,14 @@ EOF
     cmake --build "$build_root/$component" --parallel "${BUILD_JOBS:-2}"
     DESTDIR="$stage" cmake --install "$build_root/$component"
   done
+
+  msg2 "Building cutefish-computer-use"
+  (
+    cd "$srcdir/cutefish-computer-use"
+    export CARGO_HOME="$build_root/cargo-home"
+    export CARGO_TARGET_DIR="$build_root/cutefish-computer-use"
+    cargo build --release --jobs "${BUILD_JOBS:-2}"
+  )
 }
 
 _package_component() {
@@ -403,6 +419,34 @@ package_cutefish-qt-plugins-git() {
   _package_component qt-plugins
 }
 
+package_cutefish-dm-git() {
+  pkgdesc='Cutefish display manager (Git build)'
+  depends=('cutefish-toolkit-git' 'pam' 'systemd-libs')
+  provides=('cutefish-dm')
+  conflicts=('cutefish-dm')
+  backup=(
+    'etc/pam.d/cutefish-dm'
+    'etc/pam.d/cutefish-dm-greeter'
+  )
+
+  _package_component cutefish-dm
+}
+
+package_cutefish-computer-use-git() {
+  pkgdesc='Cutefish MCP server for computer use on Wayland (Git build)'
+  depends=('wayland')
+  optdepends=(
+    'cutefish-compositor-git: Wayland compositor providing cutefish_computer_control_v1'
+  )
+  provides=('cutefish-computer-use')
+  conflicts=('cutefish-computer-use')
+
+  install -Dm755 "$srcdir/build/cutefish-computer-use/release/cutefish-computer-use" \
+    "$pkgdir/usr/bin/cutefish-computer-use"
+  install -Dm644 "$srcdir/cutefish-computer-use/LICENSE" \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
+
 package_cutefish-desktop-git() {
   pkgdesc='Cutefish Wayland desktop and recommended applications (meta-package, Git build)'
   arch=('any')
@@ -422,6 +466,10 @@ package_cutefish-desktop-git() {
     'cutefish-compositor-git'
     'cutefish-wallpapers-git'
     'cutefish-qt-plugins-git'
+  )
+  optdepends=(
+    'cutefish-dm-git: Cutefish display manager'
+    'cutefish-computer-use-git: MCP server for computer use'
   )
   provides=('cutefish-desktop')
   conflicts=('cutefish-desktop')

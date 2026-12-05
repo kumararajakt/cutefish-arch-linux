@@ -29,13 +29,17 @@ The PKGBUILD builds these repositories, in the documented order:
 13. `cutefish-compositor` (`cutefish-compositor-git`)
 14. `wallpapers` (`cutefish-wallpapers-git`)
 15. `qt-plugins` (`cutefish-qt-plugins-git`)
+16. `cutefish-dm` (`cutefish-dm-git`)
+17. `cutefish-computer-use` (`cutefish-computer-use-git`)
 
-Plus the `cutefish-desktop-git` meta-package which depends on all 15 component packages.
+Plus the `cutefish-desktop-git` meta-package which depends on the desktop and
+application packages (with `cutefish-dm-git` and `cutefish-computer-use-git` as
+optional dependencies).
 
-The optional `cutefish-dm` and `cutefish-computer-use` projects are
-not included. In particular, this package set does not replace or enable a display
-manager; keep your existing SDDM, GDM, LightDM, etc. The desktop session is
-installed under `/usr` as required by upstream.
+This package set does not enable a display manager automatically; keep your
+existing SDDM, GDM, LightDM, etc., or explicitly enable `cutefish-dm.service` if
+you choose to install `cutefish-dm-git`. The desktop session is installed under
+`/usr` as required by upstream.
 
 ## Custom radius patch
 

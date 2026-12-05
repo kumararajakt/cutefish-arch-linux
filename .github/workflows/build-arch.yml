@@ -32,7 +32,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm
           pacman -S --needed --noconfirm \
-            git sudo cmake ninja clang pkgconf python gettext gtest zig \
+            git sudo cmake ninja clang pkgconf python gettext gtest zig rust \
             wayland wayland-protocols libglvnd libxkbcommon systemd-libs \
             mesa libinput seatd pam libxcb \
             fontconfig freetype2 harfbuzz icu libpng libjpeg-turbo zlib expat \
@@ -40,7 +40,8 @@ jobs:
             pipewire ffmpeg libva libdrm \
             libarchive fuse3 libmtp samba libssh libzip libxcrypt libxcursor \
             pcre2 curl libical mpv xorg-xwayland adwaita-icon-theme \
-            gtk-update-icon-cache qt6-base qt6-declarative qt6-tools librsvg
+            gtk-update-icon-cache qt6-base qt6-declarative qt6-tools librsvg \
+            cairo glib2 xdg-desktop-portal
 
       - name: Configure unprivileged makepkg user
         run: |
