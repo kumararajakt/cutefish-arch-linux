@@ -40,7 +40,7 @@ jobs:
             pipewire ffmpeg libva libdrm \
             libarchive fuse3 libmtp samba libssh libzip libxcrypt libxcursor \
             pcre2 curl libical mpv xorg-xwayland adwaita-icon-theme \
-            gtk-update-icon-cache
+            gtk-update-icon-cache qt6-base qt6-declarative qt6-tools librsvg
 
       - name: Configure unprivileged makepkg user
         run: |
